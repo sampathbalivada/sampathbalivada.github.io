@@ -1,92 +1,54 @@
 <script>
-    const publicationHost = "sampathbalivada.hashnode.dev"; 
     let posts = [];
-    let x = 4;
+    let isLoading = true;
+    let hasError = false;
 
-    const GQL_QUERY = `
-        query GetPublicationPosts($host: String!, $first: Int!) {
-            publication(host: $host) {
-                title
-                posts(first: $first) {
-                    edges {
-                        node {
-                            title
-                            slug
-                            brief
-                            url
-                        }
-                    }
-                    pageInfo {
-                         hasNextPage
-                         endCursor
-                    }
-                }
-            }
-        }
-    `;
-
-    async function fetchHashnodePosts() {
+    async function fetchBlogPosts() {
         try {
-            const response = await fetch("https://gql.hashnode.com/", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                    query: GQL_QUERY,
-                    variables: { 
-                        host: publicationHost, 
-                        first: 10
-                    } 
-                }),
-            });
+            const response = await fetch("./posts.json");
 
             if (!response.ok) {
                 throw new Error(`HTTP error! status: ${response.status}`);
             }
 
-            const result = await response.json();
+            const data = await response.json();
 
-            // Error handling for GraphQL errors
-            if (result.errors) {
-                console.error("GraphQL Errors:", result.errors);
-                throw new Error("Failed to fetch posts due to GraphQL errors.");
-            }
-            
-            // Check if publication and posts data exist
-            if (result.data && result.data.publication && result.data.publication.posts) {
-                // Extract the posts from the nested structure
-                posts = result.data.publication.posts.edges.map(edge => edge.node);
-                console.log("Fetched Posts:", posts); 
-            } else {
-                 console.warn("No publication or posts found for the given host:", publicationHost);
-                 posts = [];
+            if (!Array.isArray(data)) {
+                throw new Error("Unexpected posts.json format.");
             }
 
-
+            posts = data.filter((post) => post && post.title && post.url);
         } catch (error) {
-            console.error("Error fetching Hashnode posts:", error);
+            console.error("Error loading blog posts:", error);
+            hasError = true;
+            posts = [];
+        } finally {
+            isLoading = false;
         }
     }
-    
-    fetchHashnodePosts();
 
+    fetchBlogPosts();
 </script>
 
 <div>
     <h6 class="subtitle">latest blog posts:</h6>
-    {#if posts.length == 0}
-        {#each [1, 2, 3] as post}
+    {#if isLoading}
+        {#each [1, 2, 3] as _}
             <h6>
-                <a href="." target="." class="blog-post">loading...</a>
+                <span class="blog-post">loading...</span>
             </h6>
         {/each}
+    {:else if hasError || posts.length === 0}
+        <h6>
+            <span class="blog-post">unable to load recent posts</span>
+        </h6>
     {:else}
         {#each posts.slice(0, 3) as post, i}
             <h6>
                 <a
-                    href="https://blog.sampath.dev/{post.slug}"
+                    href={post.url}
                     target="_blank"
+                    rel="noopener noreferrer"
                     class="blog-post {i == 0 ? 'first' : ''}"
                     >> {post.title.toLowerCase()}</a
                 >
@@ -95,7 +57,7 @@
     {/if}
 
     <h6>
-        <a href="https://blog.sampath.dev" target="_blank" class="blog-link">
+        <a href="https://blog.sampath.dev" target="_blank" rel="noopener noreferrer" class="blog-link">
             view all blog posts
         </a>
     </h6>
